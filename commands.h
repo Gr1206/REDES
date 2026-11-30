@@ -107,6 +107,7 @@ void versionsFile(CommandParser *parser, const char *filename);
  * already exists locally.
  * 
  * TODO: Does it really make sense being able to get a resource without being logged in?
+ * acho que podemos deixar assim
  *
  * @param parser The command parser struct containing the command args & current app state
  * @param filename The resource name to download (must already be validated).

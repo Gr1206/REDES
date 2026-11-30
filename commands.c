@@ -494,6 +494,8 @@ void getFile(CommandParser *parser, const char *filename) {
     PeerList *list = &state->peer_list;
     int tried = 0;
 
+    //TO DO : VERIFICAR SE O FILESIZE É VÁLIDO
+
     // Check if the versions command has already been run for this file.
     if (list->count == 0 || strcmp(list->filename, filename) != 0) {
         // TODO: Shall we just have the command invoke versions by itself automatically? 
