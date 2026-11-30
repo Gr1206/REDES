@@ -141,15 +141,23 @@ static void parseVersionsF(CommandParser *parser){
  * @param parser The command parser containing the command and its arguments.
  */
 static void parseGetF(CommandParser *parser){
-    if(parser->argcount != 2){
-        printf("Invalid number of arguments for get: get filename\n");
+    if(parser->argcount > 3 || parser->argcount < 2){
+        printf("Invalid number of arguments for get: get filename [Target UID]\n");
         return;
     }
     if(!checkFilename(parser->args[1])){
         printf("Invalid filename format\n");
         return;
     }
-    getFile(parser, parser->args[1]);
+    if(parser->argcount == 3 && !checkUID(parser->args[2])){
+        printf("Invalid UID format\n");
+        return;
+    }
+    if(parser->argcount == 2){
+        getFile(parser, parser->args[1], NULL);
+        return;
+    }
+    getFile(parser, parser->args[1], parser->args[2]);
 }
 
 // Command mapping logic: command vs corresponding function (and usage format).
@@ -167,7 +175,7 @@ static const Command commandTable[] = {
     {"remove",      parseRemoveF,   "remove <filename>"},
     {"list",        parseListF,     "list"},
     {"versions",    parseVersionsF, "versions <filename>"},
-    {"get",         parseGetF,      "get <filename>"},
+    {"get",         parseGetF,      "get <filename> [Target UID]"},
     {"exit",        parseExit,      "exit"},
 };
 

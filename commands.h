@@ -112,7 +112,7 @@ void versionsFile(CommandParser *parser, const char *filename);
  * @param parser The command parser struct containing the command args & current app state
  * @param filename The resource name to download (must already be validated).
  */
-void getFile(CommandParser *parser, const char *filename);
+void getFile(CommandParser *parser, const char *filename, const char *targetUID);
 
 /**
  * @brief Asks the DS for the address of a user publishing a specific file.

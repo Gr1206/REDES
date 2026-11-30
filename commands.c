@@ -489,7 +489,7 @@ static int confirmOverwrite(const char *filename) {
     return answer[0] == 'y' || answer[0] == 'Y';
 }
 
-void getFile(CommandParser *parser, const char *filename) {
+void getFile(CommandParser *parser, const char *filename, const char *targetUID) {
     AppState *state = parser->state;
     PeerList *list = &state->peer_list;
     int tried = 0;
@@ -507,17 +507,32 @@ void getFile(CommandParser *parser, const char *filename) {
     if (access(filename, F_OK) == 0 && !confirmOverwrite(filename))
         return;
 
+
     for (int i = 0; i < list->count; i++) {
         const PeerCandidate *p = &list->peers[i];
         char ip[INET_ADDRSTRLEN];
         int port;
         long size;
 
+        //this has to be the fist check -> otherwise if the choosen is not available it will continue to iterate
+        //without error msg
+        if(targetUID && !strcmp(p->uid, targetUID) && !p->available){
+            printf("Peer %s is not available\n", p->uid);
+            return;
+        }
+
+        if (targetUID != NULL && strcmp(p->uid, targetUID) != 0) {//get command extension
+            continue;
+        }
+
+
+
         if (!p->available)
             continue;
 
         if (state->user.loggedIn && strcmp(p->uid, state->user.UID) == 0)
             continue;
+
 
         tried++;
 
@@ -540,10 +555,14 @@ void getFile(CommandParser *parser, const char *filename) {
             printf("Download from peer %s failed\n", p->uid);
     }
 
-    if (tried == 0)
-        printf("No available peers for this resource\n");
-    else
+    if (tried == 0){
+        if (targetUID){
+            printf("Peer %s is not available\n", targetUID);
+        }else 
+            printf("No available peers for this resource\n");
+    }else if (!targetUID) { //only appears if there is no target to avoid double error message   
         printf("Could not download %s from any peer\n", filename);
+    }
 }
 
 int where_peer(int fd, struct addrinfo *res, const char *filename, const char *uid,
