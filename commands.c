@@ -119,6 +119,26 @@ static const char *lookup_message(const StatusMsg *table, int n, const char *sta
 
 #define LOOKUP(table, status) lookup_message(table, sizeof(table) / sizeof(table[0]), status)
 
+/**
+ * @brief Parses the reply header from the DS and extracts the reply code, status, and header length. Checking malformed & unexpected replies
+ * @param reply The reply string received from the DS.
+ * @param reply_code Buffer to store the extracted reply code
+ * @param status Buffer to store the extracted status
+ * @param header_len Pointer to an integer to store the length of the header
+ * @return 0 if the header was successfully parsed, 1 if the reply is malformed or unexpected
+ */
+static int parseReplyHeader(const char *reply, char *reply_code, char* status, int *header_len){
+    if (sscanf(reply, "%3s %3s%n", reply_code, status, header_len) != 2 ||
+        strlen(reply_code) != 3 || isspace((unsigned char)reply[0]) || 
+        reply[3] != ' ' || isspace((unsigned char)reply[4]) || 
+        (reply[*header_len] != '\n' && reply[*header_len] != ' ')) {
+        //printf("Unexpected reply from DS\n");
+        //TO DO: SPECIFIC MESSAGES ABOUT THE GIVEN COMMAND PASSED AS ARGUMENT?
+        // IDEA : RETURN 1 AND THE COMMAND FUNCTION DEALS WITH THE MESSAGE!!
+        return 1;
+    }
+    return 0;
+}
 
 
 void login(CommandParser *parser) {
@@ -133,14 +153,20 @@ void login(CommandParser *parser) {
     }
 
     snprintf(request, sizeof(request), "LIN %s %s %d\n", parser->args[1], parser->args[2], parser->state->peer_tcp_port);
-    if (send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)) == -1)
+    ssize_t n = send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply));
+    if (n == -1)
         return;
 
-    // NOTE: Hardcoded error code size.
-    if (sscanf(reply, "%3s %3s", reply_code, status) != 2) {
+
+    int header_len = 0; 
+    if(parseReplyHeader(reply, reply_code, status, &header_len) || 
+        reply[header_len] != '\n' || reply[header_len + 1] != '\0' || n != header_len + 1 ){ //looks for unexpected extra fields 
+        printf("%s\n", reply);
         printf("Unexpected reply from DS after login attempt\n");
         return;
     }
+
+    
     
     if (strcmp(reply_code, LOGIN_EXPECTED_REPLY_CODE) != 0) {
         printf("Unexpected reply code obtained from DS after login attempt: %s\n", reply_code);
@@ -168,14 +194,17 @@ void logout(CommandParser *parser) {
     }
 
     snprintf(request, sizeof(request), "LOU %s %s\n", parser->state->user.UID, parser->state->user.password);
-    if (send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)) == -1)
+    ssize_t n = send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)); 
+    if (n == -1)
         return;
 
-    // NOTE: Hardcoded error code size.
-    if (sscanf(reply, "%3s %3s", reply_code, status) != 2) {
+    int header_len = 0; 
+    if(parseReplyHeader(reply, reply_code, status, &header_len) || 
+        reply[header_len] != '\n' || reply[header_len + 1] != '\0' || n != header_len + 1){ //looks for unexpected extra fields 
         printf("Unexpected reply from DS after logout attempt\n");
         return;
     }
+
 
     if (strcmp(reply_code, LOGOUT_EXPECTED_REPLY_CODE) != 0) {
         printf("Unexpected reply code obtained from DS after logout attempt: %s\n", reply_code);
@@ -205,15 +234,18 @@ void unregister(CommandParser *parser) {
     }
 
     snprintf(request, sizeof(request), "UNR %s %s\n", parser->state->user.UID, parser->state->user.password);
-
-    if (send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)) == -1)
+    ssize_t n = send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)); 
+    if (n == -1)
         return;
 
-    // NOTE: Hardcoded error code size.
-    if (sscanf(reply, "%3s %3s", reply_code, status) != 2) {
+
+    int header_len = 0; 
+    if(parseReplyHeader(reply, reply_code, status, &header_len) || 
+        reply[header_len] != '\n' || reply[header_len + 1] != '\0' || n != header_len + 1){ //looks for unexpected extra fields 
         printf("Unexpected reply from DS after unregister attempt\n");
         return;
     }
+
 
     if (strcmp(reply_code, UNREGISTER_EXPECTED_REPLY_CODE) != 0) {
         printf("Unexpected reply code obtained from DS after unregister attempt: %s\n", reply_code);
@@ -245,15 +277,19 @@ void publishFile(CommandParser *parser, long fileSize) {
 
     snprintf(request, sizeof(request), "PUB %s %s %s %ld %s\n", 
     parser->state->user.UID, parser->state->user.password, parser->args[1], fileSize, parser->args[2]);
-    if(send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)) == -1){
+    ssize_t n = send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)); 
+    if(n == -1){
         printf("Failed to send publish request or receive reply from DS\n");
         return;
     }
     
-    if (sscanf(reply, "%3s %3s", reply_code, status) != 2) {
+    int header_len = 0; 
+    if(parseReplyHeader(reply, reply_code, status, &header_len) || 
+        reply[header_len] != '\n' || reply[header_len + 1] != '\0' || n != header_len + 1){ //looks for unexpected extra fields 
         printf("Unexpected reply from DS after publish attempt\n");
         return;
     }
+
 
     if (strcmp(reply_code, PUBLISH_EXPECTED_REPLY_CODE) != 0) {
         printf("Unexpected reply code obtained from DS after publish attempt: %s\n", reply_code);
@@ -275,15 +311,19 @@ void removeFile(CommandParser *parser){
     }
 
     snprintf(request, sizeof(request), "REM %s %s %s\n", parser->state->user.UID, parser->state->user.password, parser->args[1]);
-    if(send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)) == -1){
+    ssize_t n = send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)); 
+    if(n == -1){
         printf("Failed to send remove file request or receive reply from DS\n");
         return;
     }
 
-    if (sscanf(reply, "%3s %3s", reply_code, status) != 2) {
-        printf("Unexpected reply from DS after remove attempt\n");
+    int header_len = 0; 
+    if(parseReplyHeader(reply, reply_code, status, &header_len) || 
+        reply[header_len] != '\n' || reply[header_len + 1] != '\0' || n != header_len + 1){ //looks for unexpected extra fields 
+        printf("Unexpected reply from DS after remove file attempt\n");
         return;
     }
+
 
     if (strcmp(reply_code, REMOVE_EXPECTED_REPLY_CODE) != 0) {
         printf("Unexpected reply code obtained from DS after remove attempt: %s\n", reply_code);
@@ -294,26 +334,6 @@ void removeFile(CommandParser *parser){
     
 }
 
-/**
- * @brief Parses the reply header from the DS and extracts the reply code, status, and header length. Checking malformed & unexpected replies
- * @param reply The reply string received from the DS.
- * @param reply_code Buffer to store the extracted reply code
- * @param status Buffer to store the extracted status
- * @param header_len Pointer to an integer to store the length of the header
- * @return 0 if the header was successfully parsed, 1 if the reply is malformed or unexpected
- */
-static int parseReplyHeader(const char *reply, char *reply_code, char* status, int *header_len){
-    if (sscanf(reply, "%3s %3s%n", reply_code, status, header_len) != 2 ||
-        strlen(reply_code) != 3 || isspace((unsigned char)reply[0]) || 
-        reply[3] != ' ' || isspace((unsigned char)reply[4]) || 
-        (reply[*header_len] != '\n' && reply[*header_len] != ' ')) {
-        //printf("Unexpected reply from DS\n");
-        //TO DO: SPECIFIC MESSAGES ABOUT THE GIVEN COMMAND PASSED AS ARGUMENT?
-        // IDEA : RETURN 1 AND THE COMMAND FUNCTION DEALS WITH THE MESSAGE!!
-        return 1;
-    }
-    return 0;
-}
 
 void listFiles(CommandParser *parser) {
     // No login required - as detailed by the protocol spec.
@@ -340,6 +360,9 @@ void listFiles(CommandParser *parser) {
         return;
     }
 
+    //TODO VERIFY THE EXTRA FIELDS FORMATS, IN THIS CASE EXTRA FIELDS EXIST, 
+    //SO THERE IS NO VERIFICATION
+
     if (strcmp(reply_code, LIST_EXPECTED_REPLY_CODE) != 0) {
         printf("Unexpected reply code obtained from DS after list attempt: %s\n", reply_code);
         return;
@@ -361,6 +384,9 @@ void listFiles(CommandParser *parser) {
  
         // NOTE: Hardcoded field width.
         int matched = sscanf(reply + pos, "%24s%n", filename, &consumed);
+        if(!checkFilename(filename)){
+            printf("Unexpected filenames obtained from DS after list attempt: %s\n", reply_code);
+        }
         if (matched != 1) {
             // Normal end of the list
             break;
