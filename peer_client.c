@@ -112,6 +112,19 @@ static int save_body(int fd, const char *filename, long size) {
         remaining -= n;
     }
 
+    //checks for final \n
+    char endChar;
+    ssize_t t = read(fd, &endChar, 1); //reads last by after loop    
+    if (t <= 0 || endChar != '\n'){
+        if(t == -1){
+            perror("Error reading newline");
+        } else {
+            fprintf(stderr, "Invalid Protocol Format: Missing newline\n");
+        }
+        discard(out, tmp_path);
+        return -1;
+    }
+
     if (close(out) == -1) {
         perror("Error closing local file");
         unlink(tmp_path);
