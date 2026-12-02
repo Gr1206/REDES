@@ -164,7 +164,6 @@ void login(CommandParser *parser) {
     int header_len = 0; 
     if(parseReplyHeader(reply, reply_code, status, &header_len) || 
         reply[header_len] != '\n' || reply[header_len + 1] != '\0' || n != header_len + 1 ){ //looks for unexpected extra fields 
-        printf("%s\n", reply);
         printf("Unexpected reply from DS after login attempt\n");
         return;
     }
@@ -625,29 +624,33 @@ int where_peer(int fd, struct addrinfo *res, const char *filename, const char *u
     char port_str[PEER_PORT_FIELD_LEN + 1];
     struct in_addr addr;
     int header_len = 0;
+    int consumed = 0;
     int port;
 
     snprintf(request, sizeof(request), "WHR %s %s\n", filename, uid);
 
-    if (send_and_recv(fd, res, request, reply, sizeof(reply)) == -1)
+    ssize_t n = send_and_recv(fd, res, request, reply, sizeof(reply));
+    if (n == -1)
         return WHERE_ERROR;
 
-    // NOTE: Hardcoded error code size.
-    if (sscanf(reply, "%3s %3s%n", reply_code, status, &header_len) != 2)
+    if (parseReplyHeader(reply, reply_code, status, &header_len))
         return WHERE_ERROR;
-        
 
     if (strcmp(reply_code, WHERE_EXPECTED_REPLY_CODE) != 0)
         return WHERE_ERROR;
 
+    // NOK - ensure nothing follows it.
     if (strcmp(status, STATUS_NOK) == 0)
-        return WHERE_NOT_FOUND;
+        return (reply[header_len] == '\n' 
+            && n == header_len + 1) ? WHERE_NOT_FOUND : WHERE_ERROR;
 
     if (strcmp(status, STATUS_OK) != 0)
         return WHERE_ERROR;
 
-    // NOTE: Hardcoded field widths.
-    if (sscanf(reply + header_len, "%16s %6s", ip, port_str) != 2)
+    // OK - must conform to the " <IP> <port>\n" format.
+    if (reply[header_len] != ' ' ||
+        sscanf(reply + header_len, "%16s %6s%n", ip, port_str, &consumed) != 2 ||
+        reply[header_len + consumed] != '\n' || n != header_len + consumed + 1)
         return WHERE_ERROR;
 
     // Check if the IPv4 is valid.
