@@ -435,23 +435,14 @@ void versionsFile(CommandParser *parser, const char *filename) {
     list->count = 0;
     list->filename[0] = '\0';
 
-    if (tcp_exchange(parser->state->ds_tcp_addr, request, reply, sizeof(reply)) == -1)
+    ssize_t n = tcp_exchange(parser->state->ds_tcp_addr, request, reply, sizeof(reply));
+    if (n == -1)
         return;
 
-    // NOTE: Hardcoded error code size.
-    // TODO: We must check how this behaves against malformed replies such as "RVROK\n"!
-    // TODO(2): Regarding the previous todo note, in case it fails... shall we 
-    // change the way we parse whitespace?
-    // TODO (UPDATED): Yeah, we do have parsing issues here. Must fix this!
-/*     if (sscanf(reply, "%3s %3s%n", reply_code, status, &header_len) != 2) {
-        printf("Unexpected reply from DS after versions attempt\n");
-        return;
-    } */
     if(parseReplyHeader(reply, reply_code, status, &header_len)){
         printf("Unexpected reply from DS after versions attempt\n");
         return;
     }
-
 
     if (strcmp(reply_code, VERSIONS_EXPECTED_REPLY_CODE) != 0) {
         printf("Unexpected reply code obtained from DS after versions attempt: %s\n", reply_code);
@@ -460,6 +451,12 @@ void versionsFile(CommandParser *parser, const char *filename) {
 
     if (strcmp(status, STATUS_OK) != 0) {
         printf("%s\n", LOOKUP(versions_replies, status));
+        return;
+    }
+    
+    // The reply must end with its first and only '\n'.
+    if (reply[n - 1] != '\n' || (ssize_t) strlen(reply) != n) {
+        printf("Unexpected reply from DS after versions attempt: malformed reply\n");
         return;
     }
 
