@@ -115,9 +115,26 @@ void versionsFile(CommandParser *parser, const char *filename);
 void getFile(CommandParser *parser, const char *filename, const char *targetUID);
 
 /**
- * @brief Asks the DS for the address of a user publishing a specific file.
+ * @brief The where command: shows where a given user sharing a file can be reached.
  *
- * Sends a WHR request over UDP, and, if successful, validates the peer's IP 
+ * User-facing wrapper around where_peer(): takes the filename and UID typed
+ * by the user, asks the DS for that user's location, and prints the outcome
+ * (IP address and TCP port, "not available", or an error). Does not require 
+ * an active login session.
+ *
+ * @param parser The command parser struct containing the command args & current app state
+ * @see where_peer
+ */
+void whereFile(CommandParser *parser);
+
+/**
+ * @brief Asks the DS for the address of a user publishing a specific file (WHR/RWH).
+ *
+ * Internal protocol helper, not a user command: it prints nothing, and
+ * reports the outcome through its return value, leaving the messages to its
+ * callers. Used by the where command (whereFile), by get (to re-check each 
+ * peer right before connecting), and by the peer server (to confirm that 
+ * this user publishes a requested file). On success, validates the peer's IP 
  * and TCP port. Does not require an active login session.
  *
  * @param fd The UDP socket file descriptor.
@@ -128,6 +145,7 @@ void getFile(CommandParser *parser, const char *filename, const char *targetUID)
  * @param ip_len Size of ip_out (at least INET_ADDRSTRLEN).
  * @param port_out Where to store the peer's TCP port, or NULL if not needed.
  * @return WHERE_FOUND, WHERE_NOT_FOUND or WHERE_ERROR.
+ * @see whereFile
  */
 int where_peer(int fd, struct addrinfo *res, const char *filename, const char *uid,
                char *ip_out, size_t ip_len, int *port_out);

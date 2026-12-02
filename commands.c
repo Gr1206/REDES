@@ -611,6 +611,27 @@ void getFile(CommandParser *parser, const char *filename, const char *targetUID)
     }
 }
 
+void whereFile(CommandParser *parser) {
+    const char* filename = parser->args[1];
+    const char* uid = parser->args[2];
+    char peer_ip[INET_ADDRSTRLEN];
+    int peer_port;
+
+    int result = where_peer(parser->state->udp_fd, parser->state->ds_addr, 
+                            filename, uid, peer_ip, sizeof(peer_ip), &peer_port);
+    
+    if (result == WHERE_NOT_FOUND) {
+        printf("Peer %s is not publishing %s (or is not available)\n", uid, filename);
+        return;
+    }
+    if (result == WHERE_ERROR) {
+        printf("Unexpected reply from DS after where attempt\n");
+        return;
+    }
+
+    printf("Peer %s address: %s:%d (currently sharing '%s')\n", uid, peer_ip, peer_port, filename);
+}
+
 int where_peer(int fd, struct addrinfo *res, const char *filename, const char *uid,
                char *ip_out, size_t ip_len, int *port_out) {
     char request[MAX_MSG_LENGTH + 1];

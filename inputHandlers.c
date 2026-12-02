@@ -160,6 +160,25 @@ static void parseGetF(CommandParser *parser){
     getFile(parser, parser->args[1], parser->args[2]);
 }
 
+/**
+ * @brief Parses the where command args, and calls its protocol function
+ */
+static void parseWhere(CommandParser *parser){
+    if(parser->argcount != 3) {    
+        printf("Invalid number of arguments for where: where filename UID\n");
+        return;
+    }
+    if(!checkFilename(parser->args[1])){
+        printf("Invalid filename format\n");
+        return;
+    }
+    if(!checkUID(parser->args[2])){
+        printf("Invalid UID format\n");
+        return;
+    }
+    whereFile(parser);
+}
+
 // Command mapping logic: command vs corresponding function (and usage format).
 typedef struct {
     const char *name;
@@ -176,6 +195,7 @@ static const Command commandTable[] = {
     {"list",        parseListF,     "list"},
     {"versions",    parseVersionsF, "versions <filename>"},
     {"get",         parseGetF,      "get <filename> [Target UID]"},
+    {"where",       parseWhere,     "where <UID>"},
     {"exit",        parseExit,      "exit"},
 };
 
