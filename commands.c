@@ -381,18 +381,28 @@ void listFiles(CommandParser *parser) {
     int len = (int) strlen(reply);
     int files_found = 0;
  
+    if (len == 0 || reply[len - 1] != '\n') {
+        printf("Unexpected reply from DS after list attempt: missing newline\n");
+        return;
+    }
+
+
     while (pos < len) {
         char filename[FILENAME_MAX_LEN + 1];
         int consumed = 0;
  
         // NOTE: Hardcoded field width.
         int matched = sscanf(reply + pos, "%24s%n", filename, &consumed);
-        if(!checkFilename(filename)){
-            printf("Unexpected filenames obtained from DS after list attempt: %s\n", reply_code);
-        }
+        
         if (matched != 1) {
             // Normal end of the list
             break;
+        }
+
+        if(!checkFilename(filename) || 
+            (reply[pos + consumed] != ' ' && reply[pos + consumed] != '\n')){ //verifies if filename is delimited by space or \n
+            printf("Unexpected filenames obtained from DS after list attempt: %s\n", filename);
+            return;
         }
 
         // Break the loop if more than 50 files are received (which breaks the protocol).
