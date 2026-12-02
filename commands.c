@@ -12,6 +12,7 @@
 #include "inputValidation.h"
 #include "peer_client.h"
 #include "protocol.h"
+#include <signal.h>
 
 #define LOGIN_EXPECTED_REPLY_CODE       "RLI"
 #define LOGOUT_EXPECTED_REPLY_CODE      "RLO"
@@ -50,6 +51,8 @@
 #define PEER_IP_FIELD_LEN       16
 #define PEER_PORT_FIELD_LEN     6
 
+
+extern volatile sig_atomic_t stop_req; //handles SIGINT
 
 // Mapping logic: Status code vs corresponding message (that gets displayed to the user).
 typedef struct { 
@@ -565,8 +568,13 @@ void getFile(CommandParser *parser, const char *filename, const char *targetUID)
         // Check the peer's availability before connecting.
         if (where_peer(state->udp_fd, state->ds_addr, filename, p->uid,
                        ip, sizeof(ip), &port) != WHERE_FOUND) {
-            printf("Peer %s is not available\n", p->uid);
-            continue;
+            if(stop_req){
+                return;
+            }
+            else {
+                printf("Peer %s is not available\n", p->uid);
+                continue;
+            }
         }
 
         printf("Trying peer %s (%s:%d)\n", p->uid, ip, port);
@@ -577,8 +585,14 @@ void getFile(CommandParser *parser, const char *filename, const char *targetUID)
         }
         if (result == PEER_DL_REFUSED)
             printf("Peer %s does not have the file\n", p->uid);
-        else
-            printf("Download from peer %s failed\n", p->uid);
+        else{
+            if (stop_req){
+                return; //sigint
+            } else {
+                printf("Download from peer %s failed\n", p->uid);
+
+            }
+        }
     }
 
     if (tried == 0){
