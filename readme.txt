@@ -140,8 +140,10 @@ Members: Luís Almeida (52370), Gonçalo Rafael (113528)
     for 'get'. Peers reported as unavailable are not re-checked.
   - The connect() timeout relies on SO_SNDTIMEO, which Linux applies to
     connect(); on other systems (e.g. macOS) connecting may take longer.
-  - Peer ports below 1024 require privileges on Linux, so binding to them
-    fails as a normal user.
+  - Ports are accepted in the range 1-65535, as the statement specifies;
+    the app doesn't check privileges. Binding to a port below 1024
+    requires them on Linux, so as a normal user it fails and the app
+    reports the error and exits.
 
 
 5. FILES
