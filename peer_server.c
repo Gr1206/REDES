@@ -48,6 +48,7 @@ static int read_request(int fd, char *buf, size_t size) {
         if (n <= 0)
             return -1;
         total += (size_t) n;
+        buf[total] = '\0';      // Ensure it's always a valid string, even if malformed.
 
         char *newline = memchr(buf, '\n', total);
         if (newline != NULL) {
@@ -118,6 +119,17 @@ static int handle_request(int connfd, AppState *state, char *request) {
 
     if (result == -1)
         return PEER_DROPPED;
+
+    // Not a GET request? Return a plain ERR.
+    if (strncmp(request, "GET ", 4) != 0) {
+        write_all(connfd, "ERR\n", 4);
+        return PEER_MALFORMED;
+    }
+
+    if (result == 0 || !checkFilename(request + 4)) {
+        send_status(connfd, "ERR");
+        return PEER_MALFORMED;
+    }
 
     // Must match "GET <valid filename>" exactly.
     if (result == 0 || strncmp(request, "GET ", 4) != 0 || !checkFilename(request + 4)) {
