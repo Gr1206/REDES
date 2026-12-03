@@ -1,5 +1,7 @@
 NetBoX - User Application
 Redes de Computadores 2026/2027 - Phase III
+Instituto Superior Técnico
+Lisbon, December 3rd, 2026
 
 Group: 78
 Members: Luís Almeida (52370), Gonçalo Rafael (113528)
@@ -64,7 +66,9 @@ Members: Luís Almeida (52370), Gonçalo Rafael (113528)
   - Extension: 'get filename UID' downloads from that specific peer only.
     This follows section 8 of the statement (Open Issues), which encourages
     extending the protocol. It changes the user interface only: the messages
-    exchanged (WHR, GET) are exactly those of the specification.
+    exchanged (WHR, GET) are exactly those of the specification. The UID
+    must appear in the last 'versions' result; downloading from our own
+    UID, or from a peer reported as unavailable, is refused with a message.
   - The file is received into "<filename>.part" and renamed to <filename>
     only when complete. On any failure the partial file is deleted and an
     existing <filename> is left untouched. If <filename> already exists, the
@@ -99,18 +103,27 @@ Members: Luís Almeida (52370), Gonçalo Rafael (113528)
   - User input is validated as in section 4.4 of the statement before any
     request is sent (UID, password, filename, label, ports). For publish,
     the file must exist, be a regular file and be at most 10 MB.
-  - Replies from the DS are validated strictly: three-letter reply code,
-    single space, status, expected reply code, and no extra data after the
-    final '\n'. Filenames in RLS and peer entries in RVR are validated too.
-    As required by section 5.3, a malformed reply ends the interaction and
-    the user is informed.
+  - Replies from the DS are validated strictly: the expected three-letter
+    reply code and a known status, fields separated by exactly one space,
+    no control characters, exactly one '\n' as the last byte, and the
+    expected number of fields (5 per RVR entry, 2 in RWH OK).
+  - Each filename in RLS, and every field of each RVR entry (UID, Fsize
+    with at most 8 digits and within 10 MB, label, availability AVL/NAV),
+    is validated as in section 4.4. If any RVR entry is malformed, none of
+    the reply's peers can be used by get.
+  - As required by section 5.3, a malformed reply ends the interaction and
+    the user is informed. For list, the names before an invalid one may
+    already have been shown when the error is reported.
   - publication_time is displayed as received (format observed from the
     DS: YYYYMMDD-HHMMSS).
 
 3.6 Session state
-  If the DS reports that there is no session for the user (e.g. after a DS
-  restart), the local login state is cleared as well, so that the user can
-  log in again or exit.
+  The DS keeps one session per UID, shared by every application logged in
+  with it (observed on the real DS): if the same UID logs out, unregisters
+  or re-registers with another password elsewhere, our next request is
+  answered with NLG, UNR or WRP (NOK, UNR or WRP for unregister). In those
+  cases the local login state is cleared as well, so that the user can log
+  in again or exit. A timeout never clears it.
 
 3.7 Timeouts
   Requests to the DS (UDP and TCP) and peer transfers time out after 5 s
@@ -130,12 +143,16 @@ Members: Luís Almeida (52370), Gonçalo Rafael (113528)
 --------------------
 
   - UDP requests are not retransmitted: a lost request or reply results in
-    a timeout message. The sender of UDP replies is not verified.
+    a timeout message. The sender of UDP replies is not verified, and a
+    reply arriving after its timeout may be read as the reply to the next
+    request of the same type.
   - Peer requests are served one at a time, inside the main loop. While a
     file is being served (or downloaded), keyboard input and other peers
     wait. The 5 s timeout applies to each send/receive, not to a whole
     transfer, so a very slow peer can delay the application further.
   - Exiting with Ctrl+C or Ctrl+D does not log the user out of the DS.
+    Ctrl+C while a file is being served to a peer that stopped reading
+    takes effect only when that transfer times out.
   - Only the first 32 peers returned by 'versions' are kept as candidates
     for 'get'. Peers reported as unavailable are not re-checked.
   - The connect() timeout relies on SO_SNDTIMEO, which Linux applies to
