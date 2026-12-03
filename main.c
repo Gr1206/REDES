@@ -210,7 +210,10 @@ int main(int argc, char *argv[]){
 
         int maxfd = (state.peer_fd > STDIN_FILENO) ? state.peer_fd : STDIN_FILENO;
 
-        if (select(maxfd + 1, &readfds, NULL, NULL, &selectTv) == -1) {
+        int ready = select(maxfd + 1, &readfds, NULL, NULL, &selectTv);
+        if (ready == 0)
+            continue;   // Timeout (nothing to do in this iteration - on to the next one).
+        if (ready == -1) {
             if (errno == EINTR)
                 continue;   // SIGINT
             perror("Error waiting for input");
