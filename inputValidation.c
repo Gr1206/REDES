@@ -37,26 +37,28 @@ int checkChar(char c){
 }
 
 int checkFilename(char* filename){
-    int strsize = strlen(filename); 
+    int strsize = strlen(filename);
+    int dot_extension_size = FILENAME_EXT_LEN + 1;
 
-    // nome.aaa extensão mais ponto final seriam 4 logo não pode haver fn menor que 5
-    if (strsize > FILENAME_MAX_LEN || strsize < FILENAME_EXT_LEN + 2)
+    // Filename to the left of the extension within protocol bounds (minimum 1 char).
+    if (strsize > FILENAME_MAX_LEN || strsize < dot_extension_size + 1)
         return 0;
 
-    if (filename[strsize - (FILENAME_EXT_LEN + 1)] != '.') {
-        // printf("ponto não está no sítio %c\n", filename[strsize - 4]);
-        return 0; //caso o ponto não esteja no sítio suposto
+    // The dot must be placed right before the extension.
+    if (filename[strsize - dot_extension_size] != '.') {
+        return 0;
     }
-    for (int char_index = 0; char_index < strsize - 4; char_index++){
+    
+    // Ensure the base name only has letters, digits, '_' or '-'.
+    for (int char_index = 0; char_index < strsize - dot_extension_size; char_index++){
         if(!checkChar(filename[char_index])) {
-            //printf("Char inválido no base name %c\n", filename[char_index]); //mensagem para teste
             return 0;
         }   
     }
 
-    for (int i = strsize - 3; i < strsize; i++){ //verificar extensão alfanumérica.
+    // Ensure the extension only has alphanumeric characters.
+    for (int i = strsize - FILENAME_EXT_LEN; i < strsize; i++){
         if(!isalnum((unsigned char)filename[i])) {
-            // printf("Char inválido na extensão %c\n", filename[i] );
             return 0;
         }
     }
@@ -70,7 +72,6 @@ int checkLabel(char* label){
 
     for (int charIndex = 0; charIndex < labelLen; charIndex++){
         if(!checkChar(label[charIndex])){
-            printf("Char inválido na label %c\n", label[charIndex]);
             return 0;
         }
     }
