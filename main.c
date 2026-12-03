@@ -216,7 +216,7 @@ int main(int argc, char *argv[]){
             if (errno == EINTR)
                 continue;   // SIGINT
             perror("Error waiting for input");
-            break;
+            controlledExit(&state, 1);
         }
 
         if (FD_ISSET(state.peer_fd, &readfds)) {
