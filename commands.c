@@ -543,6 +543,15 @@ static int confirmOverwrite(const char *filename) {
     return answer[0] == 'y' || answer[0] == 'Y';
 }
 
+// Returns a candidate with a specific UID from the list of candidates retrieved 
+// the last time the versions command was run (or NULL, if not found).
+static const PeerCandidate *findCandidate(const PeerList *list, const char *uid) {
+    for (int i = 0; i < list->count; i++)
+        if (strcmp(list->peers[i].uid, uid) == 0)
+            return &list->peers[i];
+    return NULL;
+}
+
 void getFile(CommandParser *parser, const char *filename, const char *targetUID) {
     AppState *state = parser->state;
     PeerList *list = &state->peer_list;
@@ -554,6 +563,24 @@ void getFile(CommandParser *parser, const char *filename, const char *targetUID)
         return;
     }
 
+    // With a target UID, check it before asking to overwrite anything.
+    if (targetUID != NULL) {
+        const PeerCandidate *target = findCandidate(list, targetUID);
+
+        if (state->user.loggedIn && strcmp(targetUID, state->user.UID) == 0) {  //get command extension
+            printf("Cannot download from yourself\n");
+            return;
+        }
+        if (target == NULL) {
+            printf("Peer %s is not among the peers returned by versions\n", targetUID);
+            return;
+        }
+        if (!target->available) {
+            printf("Peer %s is not available\n", targetUID);
+            return;
+        }
+    }
+
     if (access(filename, F_OK) == 0 && !confirmOverwrite(filename))
         return;
 
@@ -563,62 +590,53 @@ void getFile(CommandParser *parser, const char *filename, const char *targetUID)
         int port;
         long size;
 
-        // Check for the peer to get the file from before any other check is performed.
-        if(targetUID && !strcmp(p->uid, targetUID) && !p->available){
-            printf("Peer %s is not available\n", p->uid);
-            return;
-        }
-
-        if (targetUID != NULL && strcmp(p->uid, targetUID) != 0) {  //get command extension
+        // With a target UID, only that peer is tried.
+        if (targetUID != NULL && strcmp(p->uid, targetUID) != 0)    //get command extension
             continue;
-        }
-
         if (!p->available)
             continue;
-
+        // Skip ourselves: our peer server runs in this same loop, so a GET to 
+        // our own address would block until the timeout.
         if (state->user.loggedIn && strcmp(p->uid, state->user.UID) == 0)
             continue;
 
         tried++;
 
-        // Check the peer's availability before connecting.
-        if (where_peer(state->udp_fd, state->ds_addr, filename, p->uid,
-                       ip, sizeof(ip), &port) != WHERE_FOUND) {
-            if(stop_req){
-                return;
-            }
-            else {
-                printf("Peer %s is not available\n", p->uid);
-                continue;
-            }
+        // Re-check the peer's availability before connecting, in case it has logged 
+        // out since versions got executed.
+        int where = where_peer(state->udp_fd, state->ds_addr, filename, p->uid,
+                               ip, sizeof(ip), &port);
+                               
+        if (stop_req)
+            return;     // Ctrl+C: stop without further messages.
+        if (where == WHERE_NOT_FOUND) {
+            printf("Peer %s is no longer available\n", p->uid);
+            continue;
+        }
+        if (where == WHERE_ERROR) {
+            printf("Could not locate peer %s (unexpected or no reply from DS)\n", p->uid);
+            continue;
         }
 
         printf("Trying peer %s (%s:%d)\n", p->uid, ip, port);
+        
         int result = peer_download(ip, port, filename, &size);
         if (result == PEER_DL_OK) {
             printf("Downloaded %s (%ld bytes) to ./%s\n", filename, size, filename);
             return;
         }
+        if (stop_req)
+            return;     // Ctrl+C during the download.
         if (result == PEER_DL_REFUSED)
             printf("Peer %s does not have the file\n", p->uid);
-        else{
-            if (stop_req){
-                return; //sigint
-            } else {
-                printf("Download from peer %s failed\n", p->uid);
-
-            }
-        }
+        else
+            printf("Download from peer %s failed\n", p->uid);
     }
 
-    if (tried == 0){
-        if (targetUID){
-            printf("Peer %s is not available\n", targetUID);
-        }else 
-            printf("No available peers for this resource\n");
-    }else if (!targetUID) { //only appears if there is no target to avoid double error message   
+    if (tried == 0)
+        printf("No available peers for this resource\n");
+    else if (targetUID == NULL)     // A target's failure was already reported above.
         printf("Could not download %s from any peer\n", filename);
-    }
 }
 
 void whereFile(CommandParser *parser) {
