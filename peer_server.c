@@ -121,13 +121,8 @@ static int handle_request(int connfd, AppState *state, char *request) {
         return PEER_DROPPED;
 
     // Not a GET request? Return a plain ERR.
-    if (strncmp(request, "GET ", 4) != 0) {
+    if (strncmp(request, "GET ", 4) != 0 && strcmp(request, "GET") != 0) {
         write_all(connfd, "ERR\n", 4);
-        return PEER_MALFORMED;
-    }
-
-    if (result == 0 || !checkFilename(request + 4)) {
-        send_status(connfd, "ERR");
         return PEER_MALFORMED;
     }
 
