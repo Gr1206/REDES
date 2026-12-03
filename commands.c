@@ -215,12 +215,13 @@ void logout(CommandParser *parser) {
 
     printf("%s\n", LOOKUP(logout_replies, status));
 
-    // If the DS holds no logged in session (NLG/UNR, i.e., if the same user 
-    // logged out or unregistered elsewhere), ensure the local state gets 
-    // synchronized.
+    // If the DS holds no valid session for our user (NLG/UNR/WRP, i.e., if the 
+    // same user somehow logged out, unregistered, or re-registered with another 
+    // password elsewhere), ensure the local state also gets synchronized.
     if (strcmp(status, STATUS_OK) == 0 ||
         strcmp(status, STATUS_NOT_LOGGED_IN) == 0 ||
-        strcmp(status, STATUS_NOT_REG) == 0)
+        strcmp(status, STATUS_NOT_REG) == 0 ||
+        strcmp(status, STATUS_WRONG_PWD) == 0)
         parser->state->user.loggedIn = 0;
 }
 
@@ -256,12 +257,13 @@ void unregister(CommandParser *parser) {
 
     printf("%s\n", LOOKUP(unregister_replies, status));
 
-    // If the DS already holds no logged in session (NOK/UNR, i.e., if the 
-    // same user logged out or unregistered elsewhere), ensure the local state 
-    // gets synchronized.
+    // If the DS holds no valid session for our user (NOK/UNR/WRP, i.e., if the 
+    // same user somehow logged out, unregistered, or re-registered with another 
+    // password elsewhere), ensure the local state also gets synchronized.
     if (strcmp(status, STATUS_OK) == 0 ||       // The DS logs the user out before unregistering it.
         strcmp(status, STATUS_NOK) == 0 ||
-        strcmp(status, STATUS_NOT_REG) == 0)
+        strcmp(status, STATUS_NOT_REG) == 0 ||
+        strcmp(status, STATUS_WRONG_PWD) == 0)
         parser->state->user.loggedIn = 0;
 }
 
@@ -299,6 +301,14 @@ void publishFile(CommandParser *parser, long fileSize) {
     }
 
     printf("%s\n", LOOKUP(publish_replies, status));
+
+    // If the DS holds no valid session for our user (NLG/UNR/WRP, i.e., if the 
+    // same user somehow logged out, unregistered, or re-registered with another 
+    // password elsewhere), ensure the local state gets synchronized.
+    if (strcmp(status, STATUS_NOT_LOGGED_IN) == 0 ||
+        strcmp(status, STATUS_NOT_REG) == 0 ||
+        strcmp(status, STATUS_WRONG_PWD) == 0)
+        parser->state->user.loggedIn = 0;
 }
 
 void removeFile(CommandParser *parser){
@@ -333,6 +343,14 @@ void removeFile(CommandParser *parser){
     }
 
     printf("%s\n", LOOKUP(remove_replies, status));
+
+    // If the DS holds no valid session for our user (NLG/UNR/WRP, i.e., if the 
+    // same user somehow logged out, unregistered, or re-registered with another 
+    // password elsewhere), ensure the local state gets synchronized.
+    if (strcmp(status, STATUS_NOT_LOGGED_IN) == 0 ||
+        strcmp(status, STATUS_NOT_REG) == 0 ||
+        strcmp(status, STATUS_WRONG_PWD) == 0)
+        parser->state->user.loggedIn = 0;
     
 }
 
