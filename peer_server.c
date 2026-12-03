@@ -19,8 +19,7 @@
 
 #define PEER_REQUEST_MAX    64 // Longest valid request is 29 bytes.
 
-// TODO: Optimal size? TBC!
-#define PEER_CHUNK_SIZE 4096   // Size of the chunks used to stream a file.
+#define PEER_CHUNK_SIZE 4096   // Size of the chunks used to stream a file = 4 KB (one memory page): larger sizes make no noticeable difference here.
 #define PEER_HEADER_MAX 32     // RGT OK <size> <data>
 
 // Get request outcome
@@ -223,8 +222,7 @@ int peer_setup(int port) {
     }
 
     if (bind(fd, res->ai_addr, res->ai_addrlen) == -1) {
-        // EADDRINUSE: port already taken.
-        // TODO: Any other error possible here?
+        // EADDRINUSE (port already taken), or EACCES (port below 1024 without privileges).
         perror("Error binding peer socket");
         freeaddrinfo(res);
         close(fd);

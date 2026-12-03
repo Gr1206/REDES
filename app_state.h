@@ -7,12 +7,17 @@
  */
 
 #include <netdb.h>
+#include <signal.h>
+
 
 #include "protocol.h"
 #include "user.h"
 
 /** @brief Maximum number of peers publishing a file (from the versions command). */
 #define MAX_PEER_CANDIDATES 32
+
+/** @brief Set by the SIGINT handler (main.c), checked by long operations to stop early. */
+extern volatile sig_atomic_t stop_req;
 
 /** @brief A publisher returned by the last versions command. */
 typedef struct {

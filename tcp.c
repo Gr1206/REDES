@@ -60,7 +60,7 @@ ssize_t tcp_exchange(struct addrinfo *tcp_addr, const char *request, char *reply
         return -1;
     }
 
-    // TODO: Connect might also time out - an issue that still needs to be looked into!
+    // On Linux, SO_SNDTIMEO's timeout also bounds connect().
     if (connect(fd, tcp_addr->ai_addr, tcp_addr->ai_addrlen) == -1) {
         perror("Error connecting to DS");
         close(fd);

@@ -6,6 +6,7 @@
 
 /**
  * @brief Parse the login information, and calls login protocol function
+ * @param parser The command parser containing the command and its arguments.
  */
 static void parseLogin(CommandParser *parser){
     if(parser->argcount != 3) {    
@@ -13,7 +14,6 @@ static void parseLogin(CommandParser *parser){
         return;
     }
     if(checkUID(parser->args[1]) && checkPassword(parser->args[2])){
-        //tentar diminuir número de args no login!
         login(parser);
     } else {
         printf("UID or password format is invalid\n");
@@ -22,6 +22,7 @@ static void parseLogin(CommandParser *parser){
 
 /**
  * @brief Parse the unregister information, and calls unregister protocol function
+ * @param parser The command parser containing the command and its arguments.
  */
 static void parseUnreg(CommandParser *parser){
     if(parser->argcount != 1){
@@ -33,6 +34,7 @@ static void parseUnreg(CommandParser *parser){
 
 /**
  * @brief Parse the logout information, and calls logout protocol function
+ * @param parser The command parser containing the command and its arguments.
  */
 static void parseLogout(CommandParser *parser){
     if(parser->argcount != 1){
@@ -74,7 +76,7 @@ static void parsePublish(CommandParser *parser){
     if (!checkLabel(parser->args[2])){
         printf("Invalid label format\n");
         return;
-    } //DAR refactor completo a este código
+    }
 
     long fileSize;
     switch (getLocalFileSize(parser->args[1], &fileSize)) {
@@ -88,7 +90,6 @@ static void parsePublish(CommandParser *parser){
             printf("Invalid file size (too large - max %d bytes)\n", MAX_FILESIZE);
             return;
     }
-    //mudar isto do result ser o fileSize, criar helper e chamar no publish func
     publishFile(parser, fileSize);
 }
 
@@ -162,6 +163,7 @@ static void parseGetF(CommandParser *parser){
 
 /**
  * @brief Parses the where command args, and calls its protocol function
+ * @param parser The command parser containing the command and its arguments.
  */
 static void parseWhere(CommandParser *parser){
     if(parser->argcount != 3) {    

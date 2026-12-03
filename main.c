@@ -10,11 +10,9 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <errno.h>
+#include <sys/select.h>
 
 #include <signal.h>
-#include <stdbool.h>
-#include <sys/stat.h>
-#include "user.h"
 #include "commands.h"
 #include "app_state.h"
 #include "udp.h"
@@ -234,10 +232,6 @@ int main(int argc, char *argv[]){
             int input_status = read_input_line(line, sizeof(line));
 
             if (input_status == INPUT_EOF) { //unable to read input
-                /*if(stop_req) {                              //handle SIGINT
-                    if(state.user.loggedIn) { //o prof não quer isto supostamente
-                        logout(state.udp_fd, state.ds_addr, &state.user);
-                    } */
                 printf("\nExiting\n");
                 break;
             }

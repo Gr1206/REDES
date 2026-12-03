@@ -9,8 +9,7 @@
 #include <netdb.h>
 #include <sys/types.h>
 
-/** @brief Seconds to wait for a DS send/receive before timing out. */
-// TODO: Does not (yet) cover connect!
+/** @brief Seconds to wait for a DS connect/send/receive (see tcp.c on connect and Linux). */
 #define TCP_TIMEOUT 5
 
 /**

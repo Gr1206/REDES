@@ -10,7 +10,6 @@
 #include <sys/types.h>
 #include <netdb.h>
 
-#include "user.h"
 #include "inputHandlers.h"
 
 /** @brief where_peer result: the user is publishing the file and has an active session. */
@@ -105,12 +104,11 @@ void versionsFile(CommandParser *parser, const char *filename);
  * Does not require an active login session. Requires the versions command to have 
  * been run previously for the same filename and asks for confirmation if the file 
  * already exists locally.
- * 
- * TODO: Does it really make sense being able to get a resource without being logged in?
- * acho que podemos deixar assim
  *
  * @param parser The command parser struct containing the command args & current app state
  * @param filename The resource name to download (must already be validated).
+ * @param targetUID Optional: download only from this peer (must already be 
+ *                  validated). NULL tries every available peer, in order.
  */
 void getFile(CommandParser *parser, const char *filename, const char *targetUID);
 

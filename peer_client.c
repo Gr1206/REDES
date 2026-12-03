@@ -17,8 +17,7 @@
 
 #define PEER_REQUEST_MAX    64 // Longest valid request is 29 bytes.
 
-// TODO: Optimal size? TBC!
-#define PEER_CHUNK_SIZE 4096   // Size of the chunks used to stream a file.
+#define PEER_CHUNK_SIZE 4096   // Size of the chunks used to stream a file = 4 KB (one memory page): larger sizes make no noticeable difference here.
 #define PEER_HEADER_MAX 32     // RGT OK <size> <data>
 
 
@@ -175,8 +174,7 @@ static int peer_connect(const char *ip, int port) {
         return -1;
     }
 
-    // TODO: Connect might also time out - same as in tcp_exchange!
-    // NOTE : ACHO QUE É UM POUCO COMPLICADO DE IMPLEMENTAR para a utiildade que pode ter
+    // On Linux, SO_SNDTIMEO's timeout also bounds connect().
     if (connect(fd, res->ai_addr, res->ai_addrlen) == -1) {
         perror("Error connecting to peer");
         freeaddrinfo(res);

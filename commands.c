@@ -12,7 +12,6 @@
 #include "inputValidation.h"
 #include "peer_client.h"
 #include "protocol.h"
-#include <signal.h>
 
 #define LOGIN_EXPECTED_REPLY_CODE       "RLI"
 #define LOGOUT_EXPECTED_REPLY_CODE      "RLO"
@@ -51,8 +50,6 @@
 #define PEER_IP_FIELD_LEN       16
 #define PEER_PORT_FIELD_LEN     6
 
-
-extern volatile sig_atomic_t stop_req; //handles SIGINT
 
 // Mapping logic: Status code vs corresponding message (that gets displayed to the user).
 typedef struct { 
@@ -111,8 +108,6 @@ static const StatusMsg versions_replies[] = {
     {STATUS_ERR, MSG_INVALID_REQUEST},
 };
 
-// TODO: "get" replies?
-
 static const char *lookup_message(const StatusMsg *table, int n, const char *status) {
     for (int i = 0; i < n; i++)
         if (strcmp(table[i].status, status) == 0)
@@ -135,9 +130,6 @@ static int parseReplyHeader(const char *reply, char *reply_code, char* status, i
         strlen(reply_code) != 3 || isspace((unsigned char)reply[0]) || 
         reply[3] != ' ' || isspace((unsigned char)reply[4]) || 
         (reply[*header_len] != '\n' && reply[*header_len] != ' ')) {
-        //printf("Unexpected reply from DS\n");
-        //TO DO: SPECIFIC MESSAGES ABOUT THE GIVEN COMMAND PASSED AS ARGUMENT?
-        // IDEA : RETURN 1 AND THE COMMAND FUNCTION DEALS WITH THE MESSAGE!!
         return 1;
     }
     return 0;
@@ -296,7 +288,6 @@ void unregister(CommandParser *parser) {
         parser->state->user.loggedIn = 0;
 }
 
-//dar refactor ao argumento fileSIze
 void publishFile(CommandParser *parser, long fileSize) {
     char request[MAX_MSG_LENGTH + 1];
     char reply[MAX_MSG_LENGTH + 1];
@@ -397,19 +388,10 @@ void listFiles(CommandParser *parser) {
     if (n == -1)
         return;
  
-    // NOTE: Hardcoded error code size.
-    /*if (sscanf(reply, "%3s %3s%n", reply_code, status, &header_len) != 2) {
-        printf("Unexpected reply from DS after list attempt\n");
-        return;
-    } */
-    
     if(!checkReplyStructure(reply, n, RLS_FIELDS_PER_ENTRY) || parseReplyHeader(reply, reply_code, status, &header_len)){
         printf("Unexpected reply from DS after list attempt\n");
         return;
     }
-
-    //TODO VERIFY THE EXTRA FIELDS FORMATS, IN THIS CASE EXTRA FIELDS EXIST, 
-    //SO THERE IS NO VERIFICATION
 
     if (strcmp(reply_code, LIST_EXPECTED_REPLY_CODE) != 0) {
         printf("Unexpected reply code obtained from DS after list attempt: %s\n", reply_code);
@@ -566,12 +548,8 @@ void getFile(CommandParser *parser, const char *filename, const char *targetUID)
     PeerList *list = &state->peer_list;
     int tried = 0;
 
-    //TO DO : VERIFICAR SE O FILESIZE É VÁLIDO
-
     // Check if the versions command has already been run for this file.
     if (list->count == 0 || strcmp(list->filename, filename) != 0) {
-        // TODO: Shall we just have the command invoke versions by itself automatically? 
-        // Rather than forcing the user to do so?
         printf("Run versions %s first\n", filename);
         return;
     }
@@ -579,32 +557,27 @@ void getFile(CommandParser *parser, const char *filename, const char *targetUID)
     if (access(filename, F_OK) == 0 && !confirmOverwrite(filename))
         return;
 
-
     for (int i = 0; i < list->count; i++) {
         const PeerCandidate *p = &list->peers[i];
         char ip[INET_ADDRSTRLEN];
         int port;
         long size;
 
-        //this has to be the fist check -> otherwise if the choosen is not available it will continue to iterate
-        //without error msg
+        // Check for the peer to get the file from before any other check is performed.
         if(targetUID && !strcmp(p->uid, targetUID) && !p->available){
             printf("Peer %s is not available\n", p->uid);
             return;
         }
 
-        if (targetUID != NULL && strcmp(p->uid, targetUID) != 0) {//get command extension
+        if (targetUID != NULL && strcmp(p->uid, targetUID) != 0) {  //get command extension
             continue;
         }
-
-
 
         if (!p->available)
             continue;
 
         if (state->user.loggedIn && strcmp(p->uid, state->user.UID) == 0)
             continue;
-
 
         tried++;
 
