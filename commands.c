@@ -312,7 +312,6 @@ void publishFile(CommandParser *parser, long fileSize) {
     parser->state->user.UID, parser->state->user.password, parser->args[1], fileSize, parser->args[2]);
     ssize_t n = send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)); 
     if(n == -1){
-        printf("Failed to send publish request or receive reply from DS\n");
         return;
     }
     
@@ -354,7 +353,6 @@ void removeFile(CommandParser *parser){
     snprintf(request, sizeof(request), "REM %s %s %s\n", parser->state->user.UID, parser->state->user.password, parser->args[1]);
     ssize_t n = send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)); 
     if(n == -1){
-        printf("Failed to send remove file request or receive reply from DS\n");
         return;
     }
 
