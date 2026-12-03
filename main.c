@@ -113,6 +113,14 @@ static int parse_startup_args(int argc, char *argv[], int *peer_port,
             return -1;
         }
 
+        // Each individual flag must appear at most once.
+        for (int j = 1; j < i; j += 2) {
+            if (argv[j][1] == argv[i][1]) {
+                printf("Duplicate flag %s\n" USAGE "\n", argv[i]);
+                return -1;
+            }
+        }
+
         switch (argv[i][1]) {
             case 'm':
                 if (!checkPortStr(argv[i+1], peer_port)) {
