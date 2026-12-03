@@ -509,15 +509,16 @@ void versionsFile(CommandParser *parser, const char *filename) {
         char availability[AVAILABILITY_LEN + 1];
         long fsize;
         int consumed = 0;
+        int fsize_start = 0, fsize_end = 0;
 
-        // NOTE: Hardcoded field widths.
-        int matched = sscanf(reply + pos, "%6s %ld %20s %31s %3s%n",
-                             uid, &fsize, label, pub_time, availability, 
+        int matched = sscanf(reply + pos, "%6s %n%ld%n %20s %31s %3s%n",
+                             uid, &fsize_start, &fsize, &fsize_end, label, pub_time, availability, 
                              &consumed);
         if (matched == EOF)
             break;      // Normal end (only the trailing '\n' was left)
         if (matched != 5 || !checkUID(uid) || !checkFileSize(fsize) || !checkLabel(label) ||
-            (strcmp(availability, "AVL") != 0 && strcmp(availability, "NAV") != 0)) {
+            (strcmp(availability, "AVL") != 0 && strcmp(availability, "NAV") != 0) ||
+            !isdigit((unsigned char) reply[pos + fsize_start]) || fsize_end - fsize_start > FSIZE_MAX_DIGITS) {
             printf("Unexpected reply from DS: a malformed peer entry was found\n");
             list->count = 0;    // Ensure there is no way to use a candidate from a bad reply.
             break;
