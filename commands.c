@@ -143,6 +143,35 @@ static int parseReplyHeader(const char *reply, char *reply_code, char* status, i
     return 0;
 }
 
+// Checks the reply's structure is consistent with the specified protocol: fields 
+// must be separated by exactly one space, no control characters can exist (e.g., 
+// '\t', '\r', '\0'), there must be exactly one '\n' (as the last byte), and the 
+// number of spaces within the reply must match the expected number of fields, to 
+// ensure they are all spaced from each other (i.e., to prevent sscanf from reading 
+// malformed replies with non-spaced fields into consecutive variables).
+// NOTE: Cannot be used within RGT, since its data may contain any byte.
+static int checkReplyStructure(const char *reply, ssize_t n, int fields_per_entry) {
+    int spaces = 0;
+
+    if (n < 2 || reply[n - 1] != '\n')
+        return 0;
+    for (ssize_t i = 0; i < n - 1; i++) {
+        unsigned char c = (unsigned char) reply[i];
+        if (c == ' ') {
+            // Checks for a leading or a double space (or a space before the final '\n').
+            if (i == 0 || reply[i - 1] == ' ' || i == n - 2)
+                return 0;
+            spaces++;
+        } else if (c < 0x20 || c == 0x7F) { // Control chars (including an early '\n' or '\0').
+            return 0;
+        }
+    }
+
+    // Exactly one space must separate the code, status and reply fields.
+    int fields = spaces - 1;
+    return fields >= 0 && fields % fields_per_entry == 0;
+}
+
 
 void login(CommandParser *parser) {
     char request[MAX_MSG_LENGTH + 1];
@@ -365,8 +394,9 @@ void listFiles(CommandParser *parser) {
     int header_len = 0;
  
     snprintf(request, sizeof(request), "LST\n");
- 
-    if (send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply)) == -1)
+
+    ssize_t n = send_and_recv(parser->state->udp_fd, parser->state->ds_addr, request, reply, sizeof(reply));
+    if (n == -1)
         return;
  
     // NOTE: Hardcoded error code size.
@@ -375,7 +405,7 @@ void listFiles(CommandParser *parser) {
         return;
     } */
     
-    if(parseReplyHeader(reply, reply_code, status, &header_len)){
+    if(!checkReplyStructure(reply, n, RLS_FIELDS_PER_ENTRY) || parseReplyHeader(reply, reply_code, status, &header_len)){
         printf("Unexpected reply from DS after list attempt\n");
         return;
     }
@@ -397,12 +427,6 @@ void listFiles(CommandParser *parser) {
     int pos = header_len;
     int len = (int) strlen(reply);
     int files_found = 0;
- 
-    if (len == 0 || reply[len - 1] != '\n') {
-        printf("Unexpected reply from DS after list attempt: missing newline\n");
-        return;
-    }
-
 
     while (pos < len) {
         char filename[FILENAME_MAX_LEN + 1];
@@ -456,8 +480,8 @@ void versionsFile(CommandParser *parser, const char *filename) {
     ssize_t n = tcp_exchange(parser->state->ds_tcp_addr, request, reply, sizeof(reply));
     if (n == -1)
         return;
-
-    if(parseReplyHeader(reply, reply_code, status, &header_len)){
+    
+    if(!checkReplyStructure(reply, n, RVR_FIELDS_PER_ENTRY) || parseReplyHeader(reply, reply_code, status, &header_len)){
         printf("Unexpected reply from DS after versions attempt\n");
         return;
     }
@@ -469,12 +493,6 @@ void versionsFile(CommandParser *parser, const char *filename) {
 
     if (strcmp(status, STATUS_OK) != 0) {
         printf("%s\n", LOOKUP(versions_replies, status));
-        return;
-    }
-    
-    // The reply must end with its first and only '\n'.
-    if (reply[n - 1] != '\n' || (ssize_t) strlen(reply) != n) {
-        printf("Unexpected reply from DS after versions attempt: malformed reply\n");
         return;
     }
 
@@ -498,8 +516,10 @@ void versionsFile(CommandParser *parser, const char *filename) {
                              &consumed);
         if (matched == EOF)
             break;      // Normal end (only the trailing '\n' was left)
-        if (matched != 5 || !checkUID(uid)) {
+        if (matched != 5 || !checkUID(uid) || !checkFileSize(fsize) || !checkLabel(label) ||
+            (strcmp(availability, "AVL") != 0 && strcmp(availability, "NAV") != 0)) {
             printf("Unexpected reply from DS: a malformed peer entry was found\n");
+            list->count = 0;    // Ensure there is no way to use a candidate from a bad reply.
             break;
         }
 
@@ -669,7 +689,7 @@ int where_peer(int fd, struct addrinfo *res, const char *filename, const char *u
     if (n == -1)
         return WHERE_ERROR;
 
-    if (parseReplyHeader(reply, reply_code, status, &header_len))
+    if(!checkReplyStructure(reply, n, RWH_FIELDS_PER_ENTRY) || parseReplyHeader(reply, reply_code, status, &header_len))
         return WHERE_ERROR;
 
     if (strcmp(reply_code, WHERE_EXPECTED_REPLY_CODE) != 0)
