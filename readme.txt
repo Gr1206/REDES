@@ -75,7 +75,10 @@ Members: Luís Almeida (52370), Gonçalo Rafael (113528)
   A GET request is only served if it is well formed, the user is logged
   in, the file is a regular file in the current directory within the 10 MB
   limit, and the DS confirms (via WHR) that this user currently publishes
-  it. Otherwise the reply is RGT NOK (RGT ERR for malformed requests).
+  it. Otherwise the reply is RGT NOK. A malformed GET (bad framing or an
+  invalid filename) gets RGT ERR, and a message that isn't a GET at all
+  gets a bare ERR, as the statement specifies for unexpected protocol
+  messages (section 4.3).
   The file's type and size are checked on the opened file, so the size
   announced always matches the bytes sent.
 
@@ -85,6 +88,12 @@ Members: Luís Almeida (52370), Gonçalo Rafael (113528)
   i.e. a single space after the size, exactly Fsize bytes of data, and a
   final '\n'. The receiving side checks the header, reads exactly Fsize
   bytes and verifies the final '\n'.
+  The space before the data is required even for an empty file, so an
+  empty file is sent as "RGT OK 0 \n"; a reply of "RGT OK 0\n" (without
+  that space) is treated as malformed.
+  A reply carries exactly one Fsize/Fdata pair: the '*' in the statement's
+  format (RGT status [Fsize Fdata]*) is an error, as confirmed by the
+  professor.
 
 3.5 Validation
   - User input is validated as in section 4.4 of the statement before any
