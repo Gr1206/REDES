@@ -197,7 +197,7 @@ static const Command commandTable[] = {
     {"list",        parseListF,     "list"},
     {"versions",    parseVersionsF, "versions <filename>"},
     {"get",         parseGetF,      "get <filename> [Target UID]"},
-    {"where",       parseWhere,     "where <UID>"},
+    {"where",       parseWhere,     "where <filename> <UID>"},
     {"exit",        parseExit,      "exit"},
 };
 
